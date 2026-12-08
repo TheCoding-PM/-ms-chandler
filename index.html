@@ -107,7 +107,7 @@ const d=dirs[dir];if(!d)return false;
 if(open(e.x+d.x,e.y+d.y)){
 e.fromX=e.x;e.fromY=e.y;e.x+=d.x;e.y+=d.y;e.dir=dir;return true;
 }
-return false;
+e.fromX=e.x;e.fromY=e.y;e.dir=dir;return false;
 }
 function renderPosition(e,framesPerTile){
 const t=Math.max(0,Math.min(1,(e.cool||0)/framesPerTile));
@@ -127,8 +127,8 @@ return options[Math.floor(Math.random()*count)];
 function useSarcasm(){if(!active||paused||sarcasm<100||power>0)return;sarcasm=0;power=180;setMessage('“Could I BE any more intimidating?” The gang is stunned — tag them for bonus points!');updateHud()}
 function collision(){
 for(const e of [monica,joey,phoebe,ross,rachel])if(e.x===player.x&&e.y===player.y){
-if(power>0){score+=100;e.x=e.homeX;e.y=e.homeY;setMessage('You out-sarcastic’d them! +100 points.')}
-else{lives--;damageFlash=12;player.x=1;player.y=1;player.dir='right';player.want='right';updateHud();if(lives<=0){active=false;lost=true;setMessage('Game over. Monica has confiscated the arcade machine.');startBtn.textContent='Play again'}else{setMessage('Caught! Chandler needs a coffee break.')}}break;
+if(power>0){score+=100;e.x=e.homeX;e.y=e.homeY;e.fromX=e.x;e.fromY=e.y;e.cool=0;setMessage('You out-sarcastic’d them! +100 points.')}
+else{lives--;damageFlash=12;player.x=1;player.y=1;player.fromX=1;player.fromY=1;player.cool=0;player.dir='right';player.want='right';updateHud();if(lives<=0){active=false;lost=true;setMessage('Game over. Monica has confiscated the arcade machine.');startBtn.textContent='Play again'}else{setMessage('Caught! Chandler needs a coffee break.')}}break;
 }}
 function step(){
 if(!active||paused)return;tick++;if(power>0)power--;if(damageFlash>0)damageFlash--;
@@ -143,7 +143,7 @@ collision();updateHud();
 }
 function drawCharacter(x,y,id,entity){
 const ox=x*TILE,oy=y*TILE;
-const walking=entity&&entity.fromX!==entity.x||entity&&entity.fromY!==entity.y;
+const walking=!!(entity&&entity.cool>0&&(entity.fromX!==entity.x||entity.fromY!==entity.y));
 const frame=walking?Math.floor(tick/4)%2:0,bob=walking&&frame===1?-1:0,px=ox+8,py=oy+1+bob;
 ctx.fillStyle='#0008';ctx.fillRect(ox+7,oy+28,18,2);
 
@@ -192,7 +192,7 @@ let accumulator=0,lastFrame=0;
 function loop(ts){
 if(!lastFrame)lastFrame=ts;
 const elapsed=Math.min(50,ts-lastFrame);lastFrame=ts;
-if(active&&!paused){accumulator+=elapsed;const fixed=1000/60;while(accumulator>=fixed){step();accumulator-=fixed;}}
+if(active&&!paused){accumulator+=elapsed;const fixed=1000/60;while(accumulator+0.001>=fixed){step();accumulator-=fixed;}}
 else{accumulator=0;}
 draw();requestAnimationFrame(loop);
 }
