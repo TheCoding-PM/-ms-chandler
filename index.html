@@ -93,7 +93,7 @@ function startLevel(){
 map=levelMap();
 const mirrored=level===2;
 const spawn=(x,y)=>({x:mirrored?COLS-1-x:x,y,homeX:mirrored?COLS-1-x:x,homeY:y,dir:'left',cool:0});
-player={x:mirrored?COLS-2:1,y:1,dir:mirrored?'left':'right',want:mirrored?'left':'right',cool:0};
+player={x:mirrored?COLS-2:1,y:1,fromX:mirrored?COLS-2:1,fromY:1,dir:mirrored?'left':'right',want:mirrored?'left':'right',cool:0};
 monica=spawn(17,13);joey=spawn(9,7);phoebe=spawn(1,13);ross=spawn(17,1);rachel=spawn(9,13);
 cups=map.flat().filter(c=>c==='.').length;levelBanner=18;updateHud();draw();
 }
@@ -102,7 +102,17 @@ level=1;score=0;lives=3;sarcasm=0;power=0;active=true;paused=false;won=false;los
 startLevel();setMessage('Could I BE any more caffeinated? Collect every coffee cup. Sandwiches charge sarcasm.');startBtn.textContent='Restart';pauseBtn.textContent='Pause';
 }
 function updateHud(){scoreEl.textContent=score;bestEl.textContent=highScore;levelEl.textContent=level+' / 3';leftEl.textContent=cups;livesEl.textContent=lives;sarcasmEl.textContent=sarcasm+'%';meterFill.style.width=sarcasm+'%'}
-function moveEntity(e,dir){const d=dirs[dir];if(!d)return false;if(open(e.x+d.x,e.y+d.y)){e.x+=d.x;e.y+=d.y;e.dir=dir;return true}return false}
+function moveEntity(e,dir){
+const d=dirs[dir];if(!d)return false;
+if(open(e.x+d.x,e.y+d.y)){
+e.fromX=e.x;e.fromY=e.y;e.x+=d.x;e.y+=d.y;e.dir=dir;return true;
+}
+return false;
+}
+function renderPosition(e,framesPerTile){
+const t=Math.max(0,Math.min(1,(e.cool||0)/framesPerTile));
+return {x:(e.fromX??e.x)+(e.x-(e.fromX??e.x))*t,y:(e.fromY??e.y)+(e.y-(e.fromY??e.y))*t};
+}
 function chooseEnemyMove(e,mode){
 const options=Object.keys(dirs).filter(k=>open(e.x+dirs[k].x,e.y+dirs[k].y));if(!options.length)return;
 if(mode==='phoebe'&&Math.random()<.68)return options[Math.floor(Math.random()*options.length)];
@@ -121,17 +131,20 @@ if(power>0){score+=100;e.x=e.homeX;e.y=e.homeY;setMessage('You out-sarcastic’d
 else{lives--;damageFlash=12;player.x=1;player.y=1;player.dir='right';player.want='right';updateHud();if(lives<=0){active=false;lost=true;setMessage('Game over. Monica has confiscated the arcade machine.');startBtn.textContent='Play again'}else{setMessage('Caught! Chandler needs a coffee break.')}}break;
 }}
 function step(){
-if(!active||paused)return;tick++;if(power>0)power--;if(damageFlash>0)damageFlash--;player.cool++;
-if(player.cool>=4){player.cool=0;if(!moveEntity(player,player.want))moveEntity(player,player.dir);
+if(!active||paused)return;tick++;if(power>0)power--;if(damageFlash>0)damageFlash--;
+player.cool++;
+if(player.cool>=9){player.cool=0;if(!moveEntity(player,player.want))moveEntity(player,player.dir);
 const cell=tileAt(player.x,player.y);
 if(cell==='.'){map[player.y][player.x]=' ';score+=10;cups--;sarcasm=Math.min(100,sarcasm+3)}
 if(cell==='S'){map[player.y][player.x]=' ';score+=50;sarcasm=Math.min(100,sarcasm+25);setMessage('Joey would be furious. Sandwich collected: +50!')}
 updateHud();if(score>highScore){highScore=score;localStorage.setItem('msChandlerBest',String(highScore))}if(cups===0){score+=250;if(level<3){level++;startLevel();setMessage('Episode cleared! +250. Next stop: '+episodes[level-1].name+'.');}else{active=false;won=true;score+=750;if(score>highScore){highScore=score;localStorage.setItem('msChandlerBest',String(highScore))}updateHud();setMessage('SEASON FINALE! Chandler owns the arcade. +750 bonus.');startBtn.textContent='Play again'}}}
-for(const [e,mode,rate] of [[monica,'monica',7],[joey,'joey',9],[phoebe,'phoebe',6],[ross,'ross',8],[rachel,'rachel',7]]){e.cool++;const slowed=power>0?2:1;if(e.cool>=rate*slowed){e.cool=0;moveEntity(e,chooseEnemyMove(e,mode))}}
+for(const [e,mode,rate] of [[monica,'monica',14],[joey,'joey',17],[phoebe,'phoebe',12],[ross,'ross',15],[rachel,'rachel',14]]){e.cool=(e.cool||0)+1;const slowed=power>0?2:1;if(e.cool>=rate*slowed){e.cool=0;moveEntity(e,chooseEnemyMove(e,mode))}}
 collision();updateHud();
 }
-function drawCharacter(x,y,id){
-const ox=x*TILE+0,oy=y*TILE+0,walk=Math.floor(tick/3)%2,bob=(tick%6<3&&active)?-1:0,px=ox+8,py=oy+1+bob;
+function drawCharacter(x,y,id,entity){
+const ox=x*TILE,oy=y*TILE;
+const walking=entity&&entity.fromX!==entity.x||entity&&entity.fromY!==entity.y;
+const frame=walking?Math.floor(tick/4)%2:0,bob=walking&&frame===1?-1:0,px=ox+8,py=oy+1+bob;
 ctx.fillStyle='#0008';ctx.fillRect(ox+7,oy+28,18,2);
 
 const p=(a,b,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(px+a*1.0,py+b*1.0,w,h)};
@@ -146,7 +159,9 @@ rachel:{hair:'#8b4c2e',shirt:'#d85f8d',style:5,detail:'#f2d7ad'}
 };
 const s=styles[id]||styles.chandler,h=s.hair;
 // shoulders, neck, ears and face
-p(2,23+(walk?1:0),12,5,s.shirt);p(4,21,8,4,skin);p(3,12,2,4,shade);p(13,12,2,4,shade);
+p(2,23,12,4,s.shirt);p(4,21,8,4,skin);p(3,12,2,4,shade);p(13,12,2,4,shade);
+if(frame===0){p(3,26,4,2,dark);p(10,26,4,2,dark);p(2,25,3,2,s.shirt);p(13,25,3,2,s.shirt)}
+else{p(5,26,4,2,dark);p(8,26,4,2,dark);p(1,25,3,2,s.shirt);p(14,25,3,2,s.shirt)}
 p(4,8,10,13,skin);p(5,19,8,2,shade);
 // hairstyle silhouettes
 if(s.style===0){p(4,5,9,4,h);p(7,3,6,3,h);p(3,7,3,5,h);p(12,7,2,9,h);p(6,7,5,2,h)}
@@ -167,19 +182,38 @@ if(id==='phoebe'){p(3,13,1,4,'#f7df9b');p(14,13,1,4,'#f7df9b');p(8,18,3,1,'#a64d
 function draw(){
 const ep=episodes[level-1];ctx.fillStyle='#090d17';ctx.fillRect(0,0,canvas.width,canvas.height);const glow=ctx.createRadialGradient(304,240,20,304,240,360);glow.addColorStop(0,ep.floor);glow.addColorStop(1,'#090d17');ctx.fillStyle=glow;ctx.fillRect(0,0,canvas.width,canvas.height);
 for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){const c=map[y][x],px=x*TILE,py=y*TILE;if(c==='#'){ctx.fillStyle=ep.wall;ctx.fillRect(px+1,py+1,TILE-2,TILE-2);ctx.strokeStyle=ep.edge;ctx.lineWidth=1;ctx.strokeRect(px+4,py+4,TILE-8,TILE-8)}else{if(c==='.'){ctx.fillStyle='#f4e9c8';ctx.beginPath();ctx.arc(px+16,py+16,2.5+Math.sin(tick/5+x+y)*.6,0,Math.PI*2);ctx.fill()}if(c==='S'){ctx.fillStyle='#f2a64a';ctx.fillRect(px+9,py+11,14,10);ctx.fillStyle='#6abf69';ctx.fillRect(px+10,py+9,12,3)}}}
-drawCharacter(player.x,player.y,'chandler');drawCharacter(monica.x,monica.y,'monica');drawCharacter(joey.x,joey.y,'joey');drawCharacter(phoebe.x,phoebe.y,'phoebe');drawCharacter(ross.x,ross.y,'ross');drawCharacter(rachel.x,rachel.y,'rachel');ctx.fillStyle='#f6e7c2';ctx.font='bold 12px system-ui';ctx.textAlign='left';ctx.fillText(ep.name,12,18);ctx.textAlign='right';ctx.fillText('EPISODE '+level,596,18);
+const pp=renderPosition(player,9),mp=renderPosition(monica,14),jp=renderPosition(joey,17),fp=renderPosition(phoebe,12),rp=renderPosition(ross,15),rap=renderPosition(rachel,14);
+drawCharacter(pp.x,pp.y,'chandler',player);drawCharacter(mp.x,mp.y,'monica',monica);drawCharacter(jp.x,jp.y,'joey',joey);drawCharacter(fp.x,fp.y,'phoebe',phoebe);drawCharacter(rp.x,rp.y,'ross',ross);drawCharacter(rap.x,rap.y,'rachel',rachel);ctx.fillStyle='#f6e7c2';ctx.font='bold 12px system-ui';ctx.textAlign='left';ctx.fillText(ep.name,12,18);ctx.textAlign='right';ctx.fillText('EPISODE '+level,596,18);
 if(levelBanner>0){ctx.fillStyle='#080b12cc';ctx.fillRect(80,190,448,82);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 22px system-ui';ctx.fillText(ep.name,304,224);ctx.font='13px system-ui';ctx.fillText(ep.subtitle,304,248);levelBanner--}
 if(power>0){ctx.fillStyle='#d9e8ff';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText('SARCASM MODE',304,38)}if(damageFlash>0){ctx.fillStyle='rgba(255,75,95,.18)';ctx.fillRect(0,0,canvas.width,canvas.height)}
 if(!active){ctx.fillStyle='#080b12dd';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#ffd84d';ctx.textAlign='center';ctx.font='bold 34px system-ui';ctx.fillText(won?'THE ONE WITH THE HIGH SCORE':lost?'MONICA WINS':'MS. CHANDLER',canvas.width/2,canvas.height/2-42);ctx.fillStyle='#fff';ctx.font='bold 17px system-ui';ctx.fillText(won?'YOU BEAT ALL THREE EPISODES':lost?'THE GANG GOT YOU. TRY AGAIN!':'THE ONE WITH THE ARCADE MACHINE',canvas.width/2,canvas.height/2-8);ctx.font='14px system-ui';ctx.fillText('Collect coffee. Dodge the gang. Be sarcastic.',canvas.width/2,canvas.height/2+22);ctx.fillText('Tap START GAME to play',canvas.width/2,canvas.height/2+50)}else if(paused){ctx.fillStyle='#080b12bb';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 32px system-ui';ctx.fillText('PAUSED',canvas.width/2,canvas.height/2)}
 }
-function loop(ts){if(ts-last>105){step();draw();last=ts}requestAnimationFrame(loop)}
+let accumulator=0,lastFrame=0;
+function loop(ts){
+if(!lastFrame)lastFrame=ts;
+const elapsed=Math.min(50,ts-lastFrame);lastFrame=ts;
+if(active&&!paused){accumulator+=elapsed;const fixed=1000/60;while(accumulator>=fixed){step();accumulator-=fixed;}}
+else{accumulator=0;}
+draw();requestAnimationFrame(loop);
+}
 function setDir(d){if(dirs[d]&&active&&!paused)player.want=d}
 document.addEventListener('keydown',e=>{const keys={ArrowUp:'up',w:'up',W:'up',ArrowDown:'down',s:'down',S:'down',ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right'};if(keys[e.key]){e.preventDefault();setDir(keys[e.key])}if(e.code==='Space'){e.preventDefault();useSarcasm()}if(e.key.toLowerCase()==='p'&&active){paused=!paused;pauseBtn.textContent=paused?'Resume':'Pause';draw()}});
-document.querySelectorAll('[data-dir]').forEach(btn=>btn.addEventListener('pointerdown',e=>{e.preventDefault();setDir(btn.dataset.dir)}));
+document.querySelectorAll('[data-dir]').forEach(btn=>{
+btn.addEventListener('pointerdown',e=>{e.preventDefault();setDir(btn.dataset.dir);});
+btn.addEventListener('contextmenu',e=>e.preventDefault());
+});
+let swipeStart=null;
+canvas.addEventListener('pointerdown',e=>{swipeStart={x:e.clientX,y:e.clientY};});
+canvas.addEventListener('pointerup',e=>{
+if(!swipeStart)return;
+const dx=e.clientX-swipeStart.x,dy=e.clientY-swipeStart.y;
+if(Math.max(Math.abs(dx),Math.abs(dy))>22)setDir(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));
+swipeStart=null;
+});
 startBtn.addEventListener('click',resetGame);
 pauseBtn.addEventListener('click',()=>{if(!active)return;paused=!paused;pauseBtn.textContent=paused?'Resume':'Pause';draw()});
 sarcasmBtn.addEventListener('click',useSarcasm);
-map=copyMap();level=1;score=0;lives=3;sarcasm=0;power=0;active=false;paused=false;won=false;lost=false;gameStarted=false;player={x:1,y:1,dir:'right',want:'right',cool:0};monica={x:17,y:13,homeX:17,homeY:13};joey={x:9,y:7,homeX:9,homeY:7};phoebe={x:1,y:13,homeX:1,homeY:13};ross={x:17,y:1,homeX:17,homeY:1};rachel={x:9,y:13,homeX:9,homeY:13};cups=map.flat().filter(c=>c==='.').length;updateHud();draw();setMessage('Welcome to the Friends arcade. Press Start game to begin episode one.');requestAnimationFrame(loop);
+map=copyMap();level=1;score=0;lives=3;sarcasm=0;power=0;active=false;paused=false;won=false;lost=false;gameStarted=false;player={x:1,y:1,fromX:1,fromY:1,dir:'right',want:'right',cool:0};monica={x:17,y:13,fromX:17,fromY:13,homeX:17,homeY:13,cool:0};joey={x:9,y:7,fromX:9,fromY:7,homeX:9,homeY:7,cool:0};phoebe={x:1,y:13,fromX:1,fromY:13,homeX:1,homeY:13,cool:0};ross={x:17,y:1,fromX:17,fromY:1,homeX:17,homeY:1,cool:0};rachel={x:9,y:13,fromX:9,fromY:13,homeX:9,homeY:13,cool:0};cups=map.flat().filter(c=>c==='.').length;updateHud();draw();setMessage('Welcome to the Friends arcade. Press Start game to begin episode one.');requestAnimationFrame(loop);
 })();
 </script>
 </body>
