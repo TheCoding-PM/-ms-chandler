@@ -40,3 +40,5 @@ jobs:
 # Include the full six-character sprite update in this deployment.
 
 # Refresh deployment for gameplay improvements.
+
+# Deploy the new episode-based arcade release.
