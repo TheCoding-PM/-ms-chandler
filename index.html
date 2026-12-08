@@ -133,7 +133,7 @@ else{lives--;damageFlash=12;player.x=1;player.y=1;player.fromX=1;player.fromY=1;
 function step(){
 if(!active||paused)return;tick++;if(power>0)power--;if(damageFlash>0)damageFlash--;
 player.cool++;
-if(player.cool>=9){player.cool=0;if(!moveEntity(player,player.want))moveEntity(player,player.dir);
+if(player.cool>=8){player.cool=0;if(!moveEntity(player,player.want))moveEntity(player,player.dir);
 const cell=tileAt(player.x,player.y);
 if(cell==='.'){map[player.y][player.x]=' ';score+=10;cups--;sarcasm=Math.min(100,sarcasm+3)}
 if(cell==='S'){map[player.y][player.x]=' ';score+=50;sarcasm=Math.min(100,sarcasm+25);setMessage('Joey would be furious. Sandwich collected: +50!')}
@@ -182,7 +182,7 @@ if(id==='phoebe'){p(3,13,1,4,'#f7df9b');p(14,13,1,4,'#f7df9b');p(8,18,3,1,'#a64d
 function draw(){
 const ep=episodes[level-1];ctx.fillStyle='#090d17';ctx.fillRect(0,0,canvas.width,canvas.height);const glow=ctx.createRadialGradient(304,240,20,304,240,360);glow.addColorStop(0,ep.floor);glow.addColorStop(1,'#090d17');ctx.fillStyle=glow;ctx.fillRect(0,0,canvas.width,canvas.height);
 for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){const c=map[y][x],px=x*TILE,py=y*TILE;if(c==='#'){ctx.fillStyle=ep.wall;ctx.fillRect(px+1,py+1,TILE-2,TILE-2);ctx.strokeStyle=ep.edge;ctx.lineWidth=1;ctx.strokeRect(px+4,py+4,TILE-8,TILE-8)}else{if(c==='.'){ctx.fillStyle='#f4e9c8';ctx.beginPath();ctx.arc(px+16,py+16,2.5+Math.sin(tick/5+x+y)*.6,0,Math.PI*2);ctx.fill()}if(c==='S'){ctx.fillStyle='#f2a64a';ctx.fillRect(px+9,py+11,14,10);ctx.fillStyle='#6abf69';ctx.fillRect(px+10,py+9,12,3)}}}
-const pp=renderPosition(player,9),mp=renderPosition(monica,14),jp=renderPosition(joey,17),fp=renderPosition(phoebe,12),rp=renderPosition(ross,15),rap=renderPosition(rachel,14);
+const pp=renderPosition(player,8),mp=renderPosition(monica,14),jp=renderPosition(joey,17),fp=renderPosition(phoebe,12),rp=renderPosition(ross,15),rap=renderPosition(rachel,14);
 drawCharacter(pp.x,pp.y,'chandler',player);drawCharacter(mp.x,mp.y,'monica',monica);drawCharacter(jp.x,jp.y,'joey',joey);drawCharacter(fp.x,fp.y,'phoebe',phoebe);drawCharacter(rp.x,rp.y,'ross',ross);drawCharacter(rap.x,rap.y,'rachel',rachel);ctx.fillStyle='#f6e7c2';ctx.font='bold 12px system-ui';ctx.textAlign='left';ctx.fillText(ep.name,12,18);ctx.textAlign='right';ctx.fillText('EPISODE '+level,596,18);
 if(levelBanner>0){ctx.fillStyle='#080b12cc';ctx.fillRect(80,190,448,82);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 22px system-ui';ctx.fillText(ep.name,304,224);ctx.font='13px system-ui';ctx.fillText(ep.subtitle,304,248);levelBanner--}
 if(power>0){ctx.fillStyle='#d9e8ff';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText('SARCASM MODE',304,38)}if(damageFlash>0){ctx.fillStyle='rgba(255,75,95,.18)';ctx.fillRect(0,0,canvas.width,canvas.height)}
