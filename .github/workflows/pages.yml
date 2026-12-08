@@ -36,3 +36,5 @@ jobs:
         uses: actions/deploy-pages@v4
 
 # Redeploy after updating the character sprites.
+
+# Include the full six-character sprite update in this deployment.
