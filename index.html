@@ -107,7 +107,7 @@ const d=dirs[dir];if(!d)return false;
 if(open(e.x+d.x,e.y+d.y)){
 e.fromX=e.x;e.fromY=e.y;e.x+=d.x;e.y+=d.y;e.dir=dir;return true;
 }
-e.fromX=e.x;e.fromY=e.y;e.dir=dir;return false;
+e.fromX=e.x;e.fromY=e.y;return false;
 }
 function renderPosition(e,framesPerTile){
 const t=Math.max(0,Math.min(1,(e.cool||0)/framesPerTile));
