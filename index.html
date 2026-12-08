@@ -83,7 +83,7 @@ const episodes=[
 {name:'MONICA\'S APARTMENT',subtitle:'The One With All The Cleaning',wall:'#67416f',edge:'#bd82c8',floor:'#2a1c35'},
 {name:'THANKSGIVING',subtitle:'The One With The Sandwich',wall:'#76502d',edge:'#d9a45b',floor:'#302217'}
 ];
-const levelMap=()=>{const m=copyMap();if(level===2)return m.map(row=>row.slice().reverse());if(level===3){return m.map((row,y)=>row.map((cell,x)=>{if(cell==='#'&&x>1&&x<COLS-2&&y>1&&y<ROWS-2&&((x*7+y*11)%13===0))return '.';return cell;}));}return m;};
+const levelMap=()=>{const m=copyMap();if(level===2)return m.map(row=>row.slice().reverse());if(level===3){return m.map((row,y)=>row.map((cell,x)=>cell==='.'&&((x*5+y*3)%17===0)?'S':cell));}return m;};
 const tileAt=(x,y)=>map[y]&&map[y][x]?map[y][x]:'#';
 const open=(x,y)=>tileAt(x,y)!=='#';
 const setMessage=t=>message.textContent=t;
@@ -95,7 +95,7 @@ const mirrored=level===2;
 const spawn=(x,y)=>({x:mirrored?COLS-1-x:x,y,homeX:mirrored?COLS-1-x:x,homeY:y,dir:'left',cool:0});
 player={x:mirrored?COLS-2:1,y:1,dir:mirrored?'left':'right',want:mirrored?'left':'right',cool:0};
 monica=spawn(17,13);joey=spawn(9,7);phoebe=spawn(1,13);ross=spawn(17,1);rachel=spawn(9,13);
-cups=map.flat().filter(c=>c==='.').length;levelBanner=100;updateHud();draw();
+cups=map.flat().filter(c=>c==='.').length;levelBanner=18;updateHud();draw();
 }
 function resetGame(){
 level=1;score=0;lives=3;sarcasm=0;power=0;active=true;paused=false;won=false;lost=false;tick=0;damageFlash=0;gameStarted=true;
