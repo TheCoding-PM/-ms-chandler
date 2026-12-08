@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ms. Chandler — Arcade Prototype</title>
+<style>
+:root{color-scheme:dark;--bg:#10131d;--panel:#1b2130;--ink:#f7f2df;--muted:#aab3c5;--gold:#ffd84d;--pink:#ff7fa8}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#26304a,#10131d 60%);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,sans-serif;display:flex;justify-content:center;padding:16px}
+main{width:min(900px,100%)}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:4px 0 12px}
+h1{margin:0;letter-spacing:.04em;font-size:clamp(26px,5vw,42px)}
+.tag{color:var(--muted);font-size:13px}
+.hud{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.stat{background:rgba(27,33,48,.92);border:1px solid #39435a;border-radius:12px;padding:9px 12px;min-width:0}
+.stat small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.stat strong{font-size:18px}
+.meter{height:8px;background:#343c50;border-radius:20px;overflow:hidden;margin-top:5px}
+#meterFill{height:100%;width:0%;background:linear-gradient(90deg,#ff8e63,#ffd84d);transition:width .15s}
+.game-wrap{background:#080b12;border:2px solid #58647d;border-radius:16px;padding:8px;box-shadow:0 18px 50px #0008}
+canvas{display:block;width:100%;height:auto;aspect-ratio:19/15;image-rendering:pixelated;border-radius:9px;touch-action:none}
+.below{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;margin-top:12px}
+#message{min-height:44px;color:#e8e2ce;background:rgba(27,33,48,.8);border:1px solid #39435a;border-radius:12px;padding:10px 12px;font-size:14px}
+button{border:0;border-radius:11px;padding:11px 15px;background:var(--gold);color:#171717;font-weight:800;font-size:14px;cursor:pointer}
+button.secondary{background:#39435a;color:var(--ink)}
+.controls{display:flex;justify-content:center;align-items:center;gap:8px;margin:14px auto 0;max-width:340px}
+.pad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,48px);gap:6px}
+.pad button{padding:0;background:#29344a;color:white;border:1px solid #52617e;font-size:20px;touch-action:none;user-select:none}
+.pad .up{grid-column:2}.pad .left{grid-column:1;grid-row:2}.pad .down{grid-column:2;grid-row:2}.pad .right{grid-column:3;grid-row:2}
+.actions{display:flex;flex-direction:column;gap:7px}
+.hint{color:var(--muted);font-size:12px;text-align:center;margin:10px 0 0;line-height:1.5}
+@media(max-width:560px){body{padding:10px}.hud{grid-template-columns:repeat(2,minmax(0,1fr))}.below{grid-template-columns:1fr}.below button{width:100%}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>MS. CHANDLER</h1><div class="tag">A tiny, unofficial Friends-inspired arcade experiment</div></div><div class="tag">Single player · Keyboard + touch</div></header>
+<section class="hud">
+<div class="stat"><small>Score</small><strong id="score">0</strong></div>
+<div class="stat"><small>Coffee cups left</small><strong id="left">0</strong></div>
+<div class="stat"><small>Lives</small><strong id="lives">3</strong></div>
+<div class="stat"><small>Sarcasm meter</small><strong id="sarcasm">0%</strong><div class="meter"><div id="meterFill"></div></div></div>
+</section>
+<div class="game-wrap"><canvas id="game" width="608" height="480" aria-label="Ms. Chandler arcade maze"></canvas></div>
+<div class="below"><div id="message" role="status">Collect every coffee cup. Avoid Monica. Sandwiches charge Chandler's sarcasm.</div><button id="start">Start game</button></div>
+<div class="controls">
+<div class="pad" aria-label="Touch movement controls">
+<button class="up" data-dir="up" aria-label="Move up">▲</button><button class="left" data-dir="left" aria-label="Move left">◀</button><button class="down" data-dir="down" aria-label="Move down">▼</button><button class="right" data-dir="right" aria-label="Move right">▶</button>
+</div>
+<div class="actions"><button id="sarcasmBtn" class="secondary">Sarcasm!</button><button id="pause" class="secondary">Pause</button></div>
+</div>
+<p class="hint">Desktop: Arrow keys or WASD to move · Space to use sarcasm · P to pause<br>Mobile: use the on-screen arrows. Turn on landscape for a roomier view.</p>
+</main>
+<script>
+(() => {
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const scoreEl=document.getElementById('score'),leftEl=document.getElementById('left'),livesEl=document.getElementById('lives'),sarcasmEl=document.getElementById('sarcasm');
+const meterFill=document.getElementById('meterFill'),message=document.getElementById('message'),startBtn=document.getElementById('start'),pauseBtn=document.getElementById('pause'),sarcasmBtn=document.getElementById('sarcasmBtn');
+const TILE=32,COLS=19,ROWS=15;
+const raw=[
+"###################",
+"#....#.......#....#",
+"#.##.#.#####.#.##.#",
+"#S...#...#...#....#",
+"###.###.#.#.###.###",
+"#...#...#.#...#...#",
+"#.###.###.###.###.#",
+"#.....#.....#.....#",
+"#.###.#.###.#.###.#",
+"#...#...#.#...#...#",
+"###.###.#.#.###.###",
+"#....#...#...#....#",
+"#.##.#.#####.#.##.#",
+"#....#.......#....#",
+"###################"
+];
+let map,player,monica,joey,phoebe,score,lives,sarcasm,active,paused,won,lost,power,last=0,tick=0,cups=0;
+const dirs={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};
+const copyMap=()=>raw.map(r=>r.split(''));
+const tileAt=(x,y)=>map[y]&&map[y][x]?map[y][x]:'#';
+const open=(x,y)=>tileAt(x,y)!=='#';
+const setMessage=t=>message.textContent=t;
+function resetGame(){
+map=copyMap();score=0;lives=3;sarcasm=0;power=0;active=true;paused=false;won=false;lost=false;tick=0;
+player={x:1,y:1,dir:'right',want:'right',cool:0};monica={x:17,y:13,dir:'left',cool:0};joey={x:9,y:7,dir:'up',cool:0};phoebe={x:1,y:13,dir:'right',cool:0};
+cups=map.flat().filter(c=>c==='.').length;updateHud();setMessage('Could I BE any more caffeinated? Collect every coffee cup. Sandwiches charge sarcasm.');startBtn.textContent='Restart';pauseBtn.textContent='Pause';draw();
+}
+function updateHud(){scoreEl.textContent=score;leftEl.textContent=cups;livesEl.textContent=lives;sarcasmEl.textContent=sarcasm+'%';meterFill.style.width=sarcasm+'%'}
+function moveEntity(e,dir){const d=dirs[dir];if(!d)return false;if(open(e.x+d.x,e.y+d.y)){e.x+=d.x;e.y+=d.y;e.dir=dir;return true}return false}
+function chooseEnemyMove(e,mode){
+const options=Object.keys(dirs).filter(k=>open(e.x+dirs[k].x,e.y+dirs[k].y));if(!options.length)return;
+if((mode==='joey'&&Math.random()<.35)||(mode==='phoebe'&&Math.random()<.58))return options[Math.floor(Math.random()*options.length)];
+const target=mode==='joey'?{x:9,y:3}:{x:player.x,y:player.y};
+options.sort((a,b)=>{const da=dirs[a],db=dirs[b];return Math.abs(e.x+da.x-target.x)+Math.abs(e.y+da.y-target.y)-(Math.abs(e.x+db.x-target.x)+Math.abs(e.y+db.y-target.y))});
+return options.slice(0,Math.min(2,options.length))[Math.floor(Math.random()*Math.min(2,options.length))];
+}
+function useSarcasm(){if(!active||paused||sarcasm<100||power>0)return;sarcasm=0;power=150;setMessage('“Could I BE any more intimidating?” The gang is temporarily distracted!');updateHud()}
+function collision(){
+for(const e of [monica,joey,phoebe])if(e.x===player.x&&e.y===player.y){
+if(power>0){score+=100;e.x=e===monica?17:e===joey?9:1;e.y=e===monica?13:e===joey?7:13;setMessage('You out-sarcastic’d them! +100 points.')}
+else{lives--;updateHud();if(lives<=0){active=false;lost=true;setMessage('Game over. Monica has confiscated the arcade machine.');startBtn.textContent='Play again'}else{player.x=1;player.y=1;player.dir='right';player.want='right';setMessage('Caught! Chandler needs a coffee break.')}}break;
+}}
+function step(){
+if(!active||paused)return;tick++;if(power>0)power--;player.cool++;
+if(player.cool>=4){player.cool=0;if(!moveEntity(player,player.want))moveEntity(player,player.dir);
+const cell=tileAt(player.x,player.y);
+if(cell==='.'){map[player.y][player.x]=' ';score+=10;cups--;sarcasm=Math.min(100,sarcasm+3)}
+if(cell==='S'){map[player.y][player.x]=' ';score+=50;sarcasm=Math.min(100,sarcasm+25);setMessage('Joey would be furious. Sandwich collected: +50!')}
+updateHud();if(cups===0){active=false;won=true;score+=500;updateHud();setMessage('You did it! All coffee collected. Chandler owns the leaderboard. +500 bonus.');startBtn.textContent='Play again'}}
+for(const [e,mode,rate] of [[monica,'monica',7],[joey,'joey',9],[phoebe,'phoebe',6]]){e.cool++;if(e.cool>=rate){e.cool=0;moveEntity(e,chooseEnemyMove(e,mode))}}
+collision();updateHud();
+}
+function drawCharacter(x,y,color,label,accent){const cx=x*TILE+TILE/2,cy=y*TILE+TILE/2;ctx.fillStyle=color;ctx.beginPath();ctx.arc(cx,cy,11,0,Math.PI*2);ctx.fill();ctx.fillStyle='#10131d';ctx.beginPath();ctx.arc(cx-4,cy-2,2,0,Math.PI*2);ctx.arc(cx+4,cy-2,2,0,Math.PI*2);ctx.fill();ctx.fillStyle=accent||'#fff';ctx.font='bold 8px system-ui';ctx.textAlign='center';ctx.fillText(label,cx,cy+19)}
+function draw(){
+ctx.fillStyle='#090d17';ctx.fillRect(0,0,canvas.width,canvas.height);
+for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){const c=map[y][x],px=x*TILE,py=y*TILE;if(c==='#'){ctx.fillStyle='#263d75';ctx.fillRect(px+1,py+1,TILE-2,TILE-2);ctx.strokeStyle='#4f79c8';ctx.lineWidth=1;ctx.strokeRect(px+4,py+4,TILE-8,TILE-8)}else{if(c==='.'){ctx.fillStyle='#f4e9c8';ctx.beginPath();ctx.arc(px+16,py+16,3,0,Math.PI*2);ctx.fill()}if(c==='S'){ctx.fillStyle='#f2a64a';ctx.fillRect(px+9,py+11,14,10);ctx.fillStyle='#6abf69';ctx.fillRect(px+10,py+9,12,3)}}}
+drawCharacter(player.x,player.y,'#ffd84d','C');drawCharacter(monica.x,monica.y,power>0?'#9ba7ff':'#ff7fa8','M');drawCharacter(joey.x,joey.y,power>0?'#9ba7ff':'#e7a34b','J');drawCharacter(phoebe.x,phoebe.y,power>0?'#9ba7ff':'#9be0b5','P');
+if(!active){ctx.fillStyle='#080b12bb';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 30px system-ui';ctx.fillText(won?'YOU OWN THE LEADERBOARD':lost?'MONICA WINS':'MS. CHANDLER',canvas.width/2,canvas.height/2);ctx.font='16px system-ui';ctx.fillText('Tap Play again to restart',canvas.width/2,canvas.height/2+30)}else if(paused){ctx.fillStyle='#080b12bb';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 32px system-ui';ctx.fillText('PAUSED',canvas.width/2,canvas.height/2)}
+}
+function loop(ts){if(ts-last>105){step();draw();last=ts}requestAnimationFrame(loop)}
+function setDir(d){if(dirs[d]&&active&&!paused)player.want=d}
+document.addEventListener('keydown',e=>{const keys={ArrowUp:'up',w:'up',W:'up',ArrowDown:'down',s:'down',S:'down',ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right'};if(keys[e.key]){e.preventDefault();setDir(keys[e.key])}if(e.code==='Space'){e.preventDefault();useSarcasm()}if(e.key.toLowerCase()==='p'&&active){paused=!paused;pauseBtn.textContent=paused?'Resume':'Pause';draw()}});
+document.querySelectorAll('[data-dir]').forEach(btn=>btn.addEventListener('pointerdown',e=>{e.preventDefault();setDir(btn.dataset.dir)}));
+startBtn.addEventListener('click',resetGame);
+pauseBtn.addEventListener('click',()=>{if(!active)return;paused=!paused;pauseBtn.textContent=paused?'Resume':'Pause';draw()});
+sarcasmBtn.addEventListener('click',useSarcasm);
+resetGame();active=false;draw();setMessage('Ready? Press Start game. Collect coffee cups, grab sandwiches and avoid the gang.');requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
