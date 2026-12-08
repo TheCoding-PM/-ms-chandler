@@ -42,3 +42,5 @@ jobs:
 # Refresh deployment for gameplay improvements.
 
 # Deploy the new episode-based arcade release.
+
+# Deploy tested smooth movement update.
